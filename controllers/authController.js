@@ -27,7 +27,7 @@ exports.signup = async (req, res) => {
             email,
             password: hashedPassword,
             otp,
-            otpExpires: Date.now() + 10 * 60 * 1000 // 10 Minutes
+            otpExpires: Date.now() + 60 * 60 * 1000 // 1 Hour
         });
 
         await user.save();
@@ -35,6 +35,27 @@ exports.signup = async (req, res) => {
             message: "User registered. Please check database for OTP to verify.",
             email: user.email 
         });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+};
+
+// Resend OTP Logic
+exports.resendOtp = async (req, res) => {
+    try {
+        const { email } = req.body;
+        const user = await User.findOne({ email });
+
+        if (!user) return res.status(404).json({ message: "User not found" });
+        if (user.isVerified) return res.status(400).json({ message: "Account already verified" });
+
+        const newOtp = Math.floor(100000 + Math.random() * 900000).toString();
+        
+        user.otp = newOtp;
+        user.otpExpires = Date.now() + 60 * 60 * 1000; // 1 Hour
+        await user.save();
+
+        res.json({ message: "New OTP generated in database. Valid for 1 hour." });
     } catch (err) {
         res.status(500).json({ error: err.message });
     }
